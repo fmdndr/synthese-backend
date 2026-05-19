@@ -1,0 +1,8 @@
+# File: deploy/k8s/00-namespace.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: synthese
+  labels:
+    app.kubernetes.io/part-of: synthese
+

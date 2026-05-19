@@ -1,0 +1,105 @@
+// File: api/proto/synthese.proto
+//
+// Single source of truth for all inter-service contracts in Synthese.
+// "Less, but better": one .proto, two services, a handful of messages.
+syntax = "proto3";
+
+package synthese.v1;
+
+option go_package = "github.com/fmd/synthese/api/proto/gen/synthesepb;synthesepb";
+
+// =====================================================================
+// Shared messages
+// =====================================================================
+
+// FoodItem is the canonical input unit: what the user ate and how much.
+message FoodItem {
+  string name  = 1;
+  double grams = 2;
+}
+
+// MacroSummary aggregates the four numbers the UI actually renders.
+message MacroSummary {
+  int32 kcal      = 1;
+  int32 protein_g = 2;
+  int32 carbs_g   = 3;
+  int32 fats_g    = 4;
+}
+
+// MealItemBreakdown is one resolved row of a logged meal.
+message MealItemBreakdown {
+  string       name     = 1;
+  double       grams    = 2;
+  MacroSummary macros   = 3;
+  bool         resolved = 4; // false => name not in foodDB
+}
+
+// DietProfile influences the target macro split returned with each meal.
+enum DietProfile {
+  DIET_PROFILE_STANDARD      = 0;
+  DIET_PROFILE_KETOGENIC     = 1;
+  DIET_PROFILE_HIGH_PROTEIN  = 2;
+}
+
+// MacroSplit is the percentage of total kcal coming from each macro.
+message MacroSplit {
+  int32 protein_pct = 1;
+  int32 carbs_pct   = 2;
+  int32 fats_pct    = 3;
+}
+
+// =====================================================================
+// Nutrition service — owns the PostgreSQL database.
+// =====================================================================
+
+service NutritionService {
+  rpc LogMeal        (LogMealRequest)        returns (LogMealResponse);
+  rpc GetDailySummary(DailySummaryRequest)   returns (DailySummaryResponse);
+}
+
+message LogMealRequest {
+  string             user_id      = 1; // UUID string from JWT sub
+  repeated FoodItem  items        = 2;
+  DietProfile        diet_profile = 3;
+}
+
+message LogMealResponse {
+  string                       meal_id      = 1;
+  MacroSummary                 totals       = 2;
+  repeated MealItemBreakdown   breakdown    = 3;
+  MacroSplit                   actual_split = 4;
+  MacroSplit                   target_split = 5;
+  string                       consumed_at  = 6; // RFC3339
+}
+
+message DailySummaryRequest {
+  string user_id = 1;
+}
+
+message DailySummaryResponse {
+  string       date   = 1; // YYYY-MM-DD UTC
+  int32        meals  = 2;
+  MacroSummary totals = 3;
+}
+
+// =====================================================================
+// Vision service — mocks an AI vision/NLP food extractor.
+// =====================================================================
+
+service VisionService {
+  rpc ExtractFoods(ExtractFoodsRequest) returns (ExtractFoodsResponse);
+}
+
+message ExtractFoodsRequest {
+  // Either a raw image (e.g., JPEG bytes) or a free-text description.
+  oneof source {
+    bytes  image = 1;
+    string text  = 2;
+  }
+}
+
+message ExtractFoodsResponse {
+  repeated FoodItem items      = 1;
+  float             confidence = 2; // 0.0 — 1.0
+}
+

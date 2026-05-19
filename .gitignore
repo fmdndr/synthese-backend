@@ -1,0 +1,17 @@
+# ── Build artefacts ───────────────────────────────────────────────────────────
+/bin/
+/dist/
+*.test
+*.out
+
+# ── Secrets — NEVER commit real values ───────────────────────────────────────
+.env
+deploy/k8s/10-secrets.yaml
+
+# ── OS / editor noise ─────────────────────────────────────────────────────────
+.DS_Store
+*.swp
+*.swo
+.idea/
+*.iml
+

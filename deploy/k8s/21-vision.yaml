@@ -1,0 +1,76 @@
+# File: deploy/k8s/21-vision.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vision
+  namespace: synthese
+  labels:
+    app.kubernetes.io/name: vision
+    app.kubernetes.io/part-of: synthese
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vision
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vision
+        app.kubernetes.io/part-of: synthese
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: vision
+          image: ghcr.io/fmd/synthese-vision:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: grpc
+              containerPort: 50052
+          env:
+            - name: VISION_GRPC_ADDR
+              value: ":50052"
+          livenessProbe:
+            grpc:
+              port: 50052
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            grpc:
+              port: 50052
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vision
+  namespace: synthese
+  labels:
+    app.kubernetes.io/name: vision
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: vision
+  ports:
+    - name: grpc
+      port: 50052
+      targetPort: grpc
+      protocol: TCP
+
